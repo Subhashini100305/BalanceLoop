@@ -1,54 +1,51 @@
-# BalanceLoop verification report
+# BalanceLoop implementation and verification
 
-## Environment and execution
+## Scope and recovery
 
-Used the installed Windows Node.js 26.15.1, npm 11.21.3, Git 2.56.1, Chrome and running MongoDB Community service. The shell needed the installed Node and Git directories on its process-level PATH. No system settings were changed. npm installed 222 packages and initially reported zero vulnerabilities. Direct dependencies and exact resolved versions are in package.json and package-lock.json.
+Codex assisted with the refactor and verification. The original working source was saved locally in commit 4b15ada before editing. To inspect a separate copy without replacing current work, run `git archive --format=zip -o balanceloop-original.zip 4b15ada`. Keep the archive out of the submission. The checkpoint contains source and synthetic screenshots. It contains no database backup.
+
+No dependencies were added or removed. No migration was needed. The app continues to use balanceloop at 127.0.0.1:27017. The normal dashboard was opened read-only during browser verification. All test writes used balanceloop_test.
+
+## File changes
+
+| Area | Changes |
+|---|---|
+| React | Added App.jsx, pages/{Dashboard,Transactions,Debts,Budget}.jsx and components/{Navbar,History,Records,Editor,TransactionForm,DebtForm,BudgetForm,BudgetProgress,ExpenseChart}.jsx under client/src. Replaced the old top-level Editor.jsx and Panels.jsx. Simplified main.jsx and style.css. |
+| Express | Added server/routes/{transaction,debt,budget}Routes.js and server/controllers/{transaction,debt,budget,dashboard}Controller.js. Removed the generic server/controllers.js. Updated app.js and validation.js. |
+| Data | Added server/models/{Transaction,Debt,Budget}.js. Kept server/models.js as a shared export. Clarified names in server/finance.js and shared.js. |
+| Verification | Extended tests/browser.js. Preserved the original Vitest and Supertest cases and cleanup safeguards. Regenerated dashboard.png, mobile.png, transactions.png, debts.png and budget.png. |
+| Documentation | Updated README.md, docs/API.md and this report. Added docs/PROJECT-EXPLANATION.md. |
+
+The previous controller chose between editing, deleting and settling through a single action argument. Each route now points to a named function. The history filter checks one condition at a time. A repayment is incoming when the original loan was lent. The screen uses that rule directly. Cards have explicit colors and the balance card has a plain background.
+
+## Commands and results
+
+Used Windows with the installed Node.js, npm, MongoDB Community service and Chrome. The following commands ran from the project root. The first stayed open while the others ran sequentially.
 
 ```powershell
-git init -b main
-npm.cmd install --no-fund
 npm.cmd run dev
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:browser
 ```
 
-React runs at http://localhost:5173 and Express at http://localhost:5000. The normal database is balanceloop on 127.0.0.1 port 27017. Chrome verified that the normal dashboard loaded. All test writes used balanceloop_test with guarded cleanup.
-
-## Results
-
 | Check | Result |
 |---|---|
-| Vitest financial, date, formatting and input checks | 16 passed |
-| Supertest with MongoDB | 20 passed |
-| Automated test failures in final unit and API run | 0 |
-| Production Vite build | Passed |
-| Chrome workflow | Passed |
+| Development servers | Vite at http://localhost:5173 and Express at http://localhost:5000. Health returned ok true. |
+| Vitest financial, date, input and formatting checks | 17 passed |
+| Supertest against MongoDB | 20 passed |
+| Final unit and API total | 37 passed, 0 failed |
+| Production build | Passed. Output in client/dist. |
+| Chrome workflow | Passed with exit code 0, separate from the 37 tests |
 
-The required six-step ledger produced the following rupee balances.
+The six-step scenario produced cash balances of ₹10,000, ₹8,000, ₹7,000, ₹7,500, ₹8,500 and ₹8,000. During the loan and repayment steps, income stayed ₹10,000 and expenses stayed ₹2,000. Simultaneous settlement attempts returned one 200 and one 409 for both lending and borrowing.
 
-| Operation | Available | Owed to user | User owes |
-|---|---:|---:|---:|
-| Income | 10,000 | 0 | 0 |
-| Expense | 8,000 | 0 | 0 |
-| Lend | 7,000 | 1,000 | 0 |
-| Borrow | 7,500 | 1,000 | 500 |
-| Receive repayment | 8,500 | 0 | 500 |
-| Repay borrowing | 8,000 | 0 | 0 |
+Chrome verified transaction entry, editing, deletion, search and combined filters. It checked loan entry, settlement, read-only history, debt editing and deletion. Budget checks covered creation, warnings, editing, exceeding the limit and deletion. The synthetic ledger showed ₹31,500 cash and ₹33,000 expected after reload. A simulated request failure exercised loading, error and retry states. No unexpected console or page errors were recorded during normal workflows.
 
-From the expense onward, expected cash remained ₹8,000, income ₹10,000 and expenses ₹2,000. Concurrent settlement attempts returned one success and one conflict for each direction. API coverage also included CRUD, filters, literal search, invalid inputs, budget uniqueness, summary refresh and settled record protection.
+The browser run checked desktop and narrow layouts at 1400×980 and 390×844. It used the Vite development server and Chrome viewport emulation. Physical devices and other browsers were not tested.
 
-Chrome used a different synthetic ledger. It checked invalid amounts, income and expense entry, search, transaction changes, debt entry and settlement, spending warnings, dashboard refresh and recovery from an intentionally failed request. It verified ₹31,500 available and ₹33,000 expected after reload. Desktop and mobile viewport checks used 1400×980 and 390×844. No unexpected console or page errors occurred during normal workflows. Screenshots are in screenshots/.
+## Remaining notes
 
-## Corrections and limitations
+Vite warned about a 599.70 kB minified JavaScript bundle (183.45 kB gzip) and two React Router use-client directives. Neither blocked the build. No functional regression was observed in the checks.
 
-- Optional due dates support clearing on edit. Debt history distinguishes receivables and payables from signed activity.
-- A PowerShell edit corrupted UTF-8 punctuation. The Chrome assertion caught the incorrect expense sign. Restored UTF-8 before rerunning.
-- Vite warned about a roughly 595 kB minified JavaScript bundle and React Router client directives. The build completed. Browser checks targeted the development server.
-- Only Chrome was exercised. Mobile checks used viewport emulation. No real bank, payment or external service was involved.
-
-## Applicant review
-
-Review the staged files and screenshot fixtures. Complete the separate Code0 log and README with genuine evidence. Possible activities include reviewing keyboard focus in dialogs, adding a year-boundary budget test, checking overdue labels, reviewing the settlement race test and investigating chart bundle size. These are future suggestions only.
-
-Rerun verification after changes, stage the completed documentation and any reviewed edits, create the initial commit, then create and push to the intended GitHub repository after review. Confirm the repository is readable before submitting its URL.
+The [CodeZero activity log](CODE0-ACTIVITIES.md) documents three activities, including the new year-boundary test. Rerun checks after further code edits. Commit the reviewed changes before publishing the repository and submitting its link.

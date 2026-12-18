@@ -11,29 +11,36 @@ export const categories = {
     "Other",
   ],
 };
-export const monthValid = (m) =>
-  typeof m === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(m);
-export function validDate(d) {
+export function monthValid(month) {
   return (
-    typeof d === "string" &&
-    /^[1-9]\d{3}-\d\d-\d\d$/.test(d) &&
-    Number.isFinite(Date.parse(d)) &&
-    new Date(d).toISOString().slice(0, 10) === d
+    typeof month === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)
   );
 }
-export const today = () =>
-  new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
-export const validAmount = (n) =>
-  Number.isSafeInteger(n) && n > 0 && n <= 999999999999;
+export function validDate(date) {
+  if (typeof date !== "string" || !/^[1-9]\d{3}-\d\d-\d\d$/.test(date))
+    return false;
+  if (!Number.isFinite(Date.parse(date))) return false;
+  // Reject dates JavaScript rolls forward, such as February 30.
+  return new Date(date).toISOString().slice(0, 10) === date;
+}
+export function today() {
+  const indiaOffsetMs = 330 * 60 * 1000;
+  return new Date(Date.now() + indiaOffsetMs).toISOString().slice(0, 10);
+}
+export function validAmount(amount) {
+  return Number.isSafeInteger(amount) && amount > 0 && amount <= 999999999999;
+}
 export function paise(input) {
   if (!/^\d+(\.\d{1,2})?$/.test(input)) return null;
-  const [r, p = ""] = input.split(".");
-  const n = Number(r + p.padEnd(2, "0"));
-  return validAmount(n) ? n : null;
+  // Join digits so 1.15 becomes 115 without floating-point multiplication.
+  const [rupees, fraction = ""] = input.split(".");
+  const amount = Number(rupees + fraction.padEnd(2, "0"));
+  return validAmount(amount) ? amount : null;
 }
-export const money = (n) =>
-  new Intl.NumberFormat("en-IN", {
+export function money(amount) {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    minimumFractionDigits: n % 100 ? 2 : 0,
-  }).format(n / 100);
+    minimumFractionDigits: amount % 100 ? 2 : 0,
+  }).format(amount / 100);
+}

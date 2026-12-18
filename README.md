@@ -36,19 +36,23 @@ Keep both services on loopback. There is no sign-in. Never point MONGO_URI at th
 
 ## Architecture and data
 
-React, React Router, Fetch, Recharts, Lucide and CSS run through Vite. Express 5 validates JSON, applies CORS and serves a REST API. Mongoose stores records in MongoDB. The browser refreshes the server summary after every mutation and filters the returned ledger locally. [API reference](docs/API.md) includes query parameters, request fields and error codes.
+React, React Router, Fetch, Recharts, Lucide and CSS run through Vite. Express 5 runs on Node.js, validates JSON, applies CORS and serves a REST API. Mongoose stores records in MongoDB. The browser refreshes the server summary after every mutation and filters the returned ledger locally. [API reference](docs/API.md) includes query parameters, request fields and error codes.
 
 | Location | Responsibility |
 |---|---|
-| client/src/main.jsx | Navigation, fetching, filters and page state |
-| client/src/Editor.jsx, Panels.jsx | Forms, confirmations, charts and histories |
+| client/src/main.jsx, App.jsx | React startup, routes, loading and refresh |
+| client/src/pages/ | Dashboard, Transactions, Debts and Budget |
+| client/src/components/ | Forms, confirmations, filters, charts and histories |
 | client/src/api.js, style.css | HTTP and responsive layout |
 | server/server.js, app.js | dotenv, connection, routing and error responses |
-| server/models.js, validation.js | Schemas, indexes and input checks |
-| server/controllers.js, finance.js | Database operations and derived totals |
+| server/models/, validation.js | Schemas, indexes and input checks |
+| server/routes/, controllers/ | HTTP endpoints and database operations |
+| server/finance.js | All-time balances and monthly totals |
 | shared.js | Currency conversion, dates and categories |
 | tests/ | Vitest, Supertest and Chrome workflows |
 | docs/, screenshots/ | Reference material, verification and demo images |
+
+The [project guide](docs/PROJECT-EXPLANATION.md) traces an expense through React, Express and MongoDB, explains repayment handling and includes interview practice.
 
 All three collections use ObjectId, createdAt and updatedAt. Transactions store amount, type, category, description and date. Debts store amount, type, person, description, date, optional dueDate, status and settlementDate. Budgets store amount with a unique compound index on year and month. Calendar dates use Indian local time and ISO date strings. Timestamps are instants.
 
@@ -72,7 +76,7 @@ npm.cmd run test:browser
 
 Tests clear the three collections **only in balanceloop_test on 127.0.0.1**. Reserve that database for disposable fixtures. Do not run both suites concurrently. Chrome checks the normal dashboard read-only before switching to isolated servers and regenerating screenshots.
 
-36 automated tests passed with zero failures. The Chrome workflow and production build passed. See the [verification report](docs/REPORT.md).
+37 automated tests passed with zero failures. The Chrome workflow and production build passed. See the [verification report](docs/REPORT.md).
 
 Actual Chrome captures use synthetic data. [Transactions](screenshots/transactions.png) · [Debts](screenshots/debts.png) · [Budget](screenshots/budget.png) · [Mobile dashboard](screenshots/mobile.png)
 
@@ -82,6 +86,10 @@ Designed for one trusted local user and small ledgers. The summary reads full hi
 
 ## AI development experience
 
-Codex assisted with implementation, testing and documentation.
+Codex assisted with implementation, readability improvements, testing and documentation.
 
-**Code0 experience — incomplete.** Applicant to record 3–5 genuine development activities and verified outcomes using the [blank activity log](docs/CODE0-ACTIVITIES.md) before submission.
+I used the Frigga Labs CodeZero (Code0) VS Code extension (`frigga.code0` 2.3.5) with the authenticated Codex CLI as its provider. My [activity log](docs/CODE0-ACTIVITIES.md) describes the requests, findings and independent checks.
+
+1. **Transaction validation.** CodeZero reported 16 rejected invalid backend inputs. I confirmed the app rejected negative, zero, blank and over-precision amounts. I kept the validators.
+2. **Debt settlement.** CodeZero simulated duplicate settlements and confirmed the second attempt returned HTTP 409. I manually repeated the lending and borrowing workflow and confirmed cash returned to ₹8,000. No fix was needed.
+3. **Monthly budgets.** CodeZero added a missing December-to-January regression test. I independently ran the finance suite in VS Code PowerShell. All 17 tests passed, including the new case.

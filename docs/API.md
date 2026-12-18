@@ -14,6 +14,16 @@ Base URL `http://localhost:5000/api`. Send JSON. Amounts are positive integer pa
 
 Every collection supports a month query (YYYY-MM). Transactions and debts accept literal case-insensitive search over description and category or person, plus type. Transactions accept category. Debts accept status (outstanding or settled). Combine filters with &.
 
+### Request examples
+
+- `GET /api/transactions?month=2025-01&type=expense&category=Food&search=lunch` returns matching January food expenses.
+- `GET /api/debts?type=lent&status=outstanding` returns loans awaiting repayment.
+- `GET /api/budgets?month=2025-01` returns zero or one record. A budget request body uses numeric month and year.
+
+The React pages filter the summary records locally. The summary returns full histories regardless of month. When there is no budget, budget, remaining and percent are null. Spending and category totals still apply.
+
+The routers in server/routes map requests to the corresponding handlers in server/controllers. The dashboard endpoint is registered directly in server/app.js. Settlement checks the ID and outstanding status in one database update. Concurrent requests for the same debt yield one success and a conflict. PUT and DELETE also reject settled debts.
+
 Income categories are Salary, Allowance, Freelance, Gift and Other. Expense categories are Food, Transport, Shopping, Entertainment, Education, Bills, Health and Other.
 
 Example POST to /transactions for ₹150.50

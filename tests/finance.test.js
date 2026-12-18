@@ -39,6 +39,22 @@ it("handles month boundary and negative cash", () => {
     ),
   ).toMatchObject({ spent: 1, remaining: 0, percent: 100, available: -300001 });
 });
+it("keeps December and January budgets separate across years", () => {
+  // Amounts are in paise. Each month has a ₹100 limit.
+  const budget = { amount: 10000 };
+  const transactions = [
+    { ...expense, date: "2024-01-01", amount: 3000 }, // Earlier January
+    { ...expense, date: "2024-12-31", amount: 8000 },
+    { ...expense, date: "2025-01-01", amount: 12000 },
+  ];
+
+  const december = summary(transactions, [], budget, "2024-12");
+  const january = summary(transactions, [], budget, "2025-01");
+
+  // December has ₹20 left. January is ₹20 over budget.
+  expect(december).toMatchObject({ spent: 8000, remaining: 2000, percent: 80 });
+  expect(january).toMatchObject({ spent: 12000, remaining: -2000, percent: 120 });
+});
 it("preserves paise", () => expect(paise("0.10") + paise("0.20")).toBe(30));
 it("formats Indian currency", () =>
   expect(money(-12345678)).toBe("-₹1,23,456.78"));

@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import {
   categories,
   validAmount,
@@ -6,93 +7,95 @@ import {
   monthValid,
 } from "../shared.js";
 export function fail(status, message) {
-  throw Object.assign(Error(message), { status });
+  const error = new Error(message);
+  error.status = status;
+  throw error;
 }
-function check(ok, message = "Invalid input") {
-  if (!ok) fail(400, message);
+export function validateId(req, res, next, id) {
+  if (!mongoose.isObjectIdOrHexString(id)) fail(400, "Invalid ID");
+  next();
 }
-export function period(m) {
-  check(monthValid(m), "Use YYYY-MM");
-  const [year, month] = m.split("-").map(Number);
-  return { year, month };
+export function period(monthText) {
+  if (!monthValid(monthText)) fail(400, "Use YYYY-MM");
+  const [year, month] = monthText.split("-");
+  return { year: Number(year), month: Number(month) };
 }
-export function validate(kind, b) {
-  check(
-    b && validAmount(b.amount),
-    "Enter a positive integer amount in paise within range",
-  );
-  const {
-    amount,
-    date,
-    type,
-    description = "",
-    category,
-    person,
-    dueDate,
-    year,
-    month,
-  } = b;
-  if (kind === "budgets") {
-    check(Number.isInteger(year) && Number.isInteger(month));
-    period(year + "-" + String(month).padStart(2, "0"));
-    return { amount, year, month };
-  }
-  check(validDate(date) && date <= today(), "Enter a valid date up to today");
-  check(typeof description === "string" && description.length <= 200);
-  const common = { amount, date, type, description };
-  if (kind === "transactions") {
-    check(
-      ["income", "expense"].includes(type) &&
-        categories[type].includes(category),
-      "Choose a valid type and category",
-    );
-    return { ...common, category };
-  }
-  check(
-    ["borrowed", "lent"].includes(type) &&
-      typeof person === "string" &&
-      person.trim() &&
-      person.length <= 70,
-    "Enter a name and debt type",
-  );
-  check(
-    dueDate == null || (validDate(dueDate) && dueDate >= date),
-    "Due date must be on or after the loan date",
-  );
-  return { ...common, person, dueDate: dueDate ?? null };
+function validateAmount(body) {
+  if (!validAmount(body?.amount))
+    fail(400, "Enter a positive integer amount in paise within range");
 }
+export function validateBudget(body) {
+  validateAmount(body);
+  const { amount, year, month } = body;
+  if (!Number.isInteger(year) || !Number.isInteger(month))
+    fail(400, "Invalid input");
+  period(year + "-" + String(month).padStart(2, "0"));
+  return { amount, year, month };
+}
+function validateRecord(body) {
+  validateAmount(body);
+  const { amount, date, type, description = "" } = body;
+  if (!validDate(date) || date > today())
+    fail(400, "Enter a valid date up to today");
+  if (typeof description !== "string" || description.length > 200)
+    fail(400, "Invalid input");
+  return { amount, date, type, description };
+}
+export function validateTransaction(body) {
+  const record = validateRecord(body);
+  const { type, category } = body;
+  if (
+    !["income", "expense"].includes(type) ||
+    !categories[type].includes(category)
+  )
+    fail(400, "Choose a valid type and category");
+  return { ...record, category };
+}
+export function validateDebt(body) {
+  const record = validateRecord(body);
+  const { type, person, dueDate } = body;
+  if (
+    !["borrowed", "lent"].includes(type) ||
+    typeof person !== "string" ||
+    !person.trim() ||
+    person.length > 70
+  )
+    fail(400, "Enter a name and debt type");
+  if (dueDate != null && (!validDate(dueDate) || dueDate < body.date))
+    fail(400, "Due date must be on or after the loan date");
+  // Only the settlement route may change status or settlementDate.
+  return { ...record, person, dueDate: dueDate ?? null };
+}
+const allowedFilters = {
+  transactions: {
+    type: ["income", "expense"],
+    category: [...categories.income, ...categories.expense],
+  },
+  debts: { type: ["lent", "borrowed"], status: ["outstanding", "settled"] },
+  budgets: {},
+};
 export function filters(kind, query) {
-  const f = {};
+  const filter = {};
+  const allowed = allowedFilters[kind];
   for (const [key, value] of Object.entries(query)) {
-    check(typeof value === "string" && value.length <= 200);
+    if (typeof value !== "string" || value.length > 200)
+      fail(400, "Invalid input");
     if (key === "month") {
-      const p = period(value);
-      if (kind === "budgets") Object.assign(f, p);
-      else f.date = new RegExp("^" + value + "-");
+      const selected = period(value);
+      if (kind === "budgets") Object.assign(filter, selected);
+      else filter.date = new RegExp("^" + value + "-");
     } else if (key === "search" && kind !== "budgets") {
-      const pattern = new RegExp(
-        value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
-      f.$or = ["description", kind === "debts" ? "person" : "category"].map(
-        (k) => ({ [k]: pattern }),
-      );
+      // Treat punctuation in a search as literal text.
+      const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = new RegExp(escaped, "i");
+      filter.$or = [{ description: pattern }];
+      if (kind === "debts") filter.$or.push({ person: pattern });
+      else filter.$or.push({ category: pattern });
     } else {
-      const allowed =
-        kind === "transactions"
-          ? {
-              type: Object.keys(categories),
-              category: Object.values(categories).flat(),
-            }
-          : kind === "debts"
-            ? { type: ["lent", "borrowed"], status: ["outstanding", "settled"] }
-            : {};
-      check(
-        Object.hasOwn(allowed, key) && allowed[key].includes(value),
-        "Invalid filter",
-      );
-      f[key] = value;
+      if (!Object.hasOwn(allowed, key) || !allowed[key].includes(value))
+        fail(400, "Invalid filter");
+      filter[key] = value;
     }
   }
-  return f;
+  return filter;
 }
