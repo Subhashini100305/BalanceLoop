@@ -1,0 +1,14 @@
+node_modules/
+.npm/
+.env*
+!.env.example
+dist/
+*.log
+coverage/
+data/
+*.wt
+*.pem
+*.key
+.local/
+test-results/
+.vscode/
